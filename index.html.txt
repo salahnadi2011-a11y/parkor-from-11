@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar">
+<body style="margin:0; overflow:hidden; background:#1a1a2e; font-family:sans-serif; color:white; text-align:center;">
+
+<button onclick="openSettings()" style="position:absolute; top:10px; right:10px; z-index:50; background:transparent; border:none; color:white; font-size:1.5em; cursor:pointer;">⚙️</button>
+
+<div id="menu" style="position:absolute; width:100%; height:100%; background:#1a1a2e; display:flex; flex-direction:column; justify-content:center; align-items:center; z-index:20;">
+    <h1 id="tTitle" style="font-size: 1.8em; margin-bottom: 10px;">تحدي الـ 100 نقطة</h1>
+    <div id="shop" style="margin-bottom:15px; background:rgba(255,255,255,0.1); padding:10px; border-radius:10px;">
+        <p style="margin:0 0 10px 0; font-size: 0.9em;">المتجر:</p>
+        <div id="balls" style="display:flex; gap:8px; justify-content:center;">
+            <button onclick="selectShape(this, '⚽')" style="padding:8px; font-size:1.2em; cursor:pointer; background:#2ecc71; border:none; border-radius:5px;">⚽</button>
+            <button id="ball2" onclick="selectShape(this, '🏀')" disabled style="padding:8px; font-size:1.2em; cursor:pointer; opacity:0.5; border:none; border-radius:5px;">🔒</button>
+            <button id="ball3" onclick="selectShape(this, '🏐')" disabled style="padding:8px; font-size:1.2em; cursor:pointer; opacity:0.5; border:none; border-radius:5px;">🔒</button>
+        </div>
+    </div>
+    <p id="tDiff" style="margin: 5px;">اختر الصعوبة:</p>
+    <div id="diffBtns" style="display:flex; gap:10px; margin-bottom:15px;">
+        <button onclick="setDiff(this, 10, 0.1, 'سهل')" style="padding: 8px 15px; cursor:pointer; border:none; border-radius:5px;">سهل</button>
+        <button onclick="setDiff(this, 16, 0.2, 'متوسط')" style="padding: 8px 15px; background-color:#2ecc71; cursor:pointer; border:none; border-radius:5px;">متوسط</button>
+        <button onclick="setDiff(this, 22, 0.5, 'صعب')" style="padding: 8px 15px; cursor:pointer; border:none; border-radius:5px;">صعب</button>
+    </div>
+    <button id="tStart" onclick="start()" style="padding: 10px 30px; font-size: 1.2em; border-radius: 20px; cursor:pointer; border:none;">ابدأ التحدي</button>
+</div>
+
+<div id="settingsMenu" style="position:absolute; width:100%; height:100%; background:#1a1a2e; display:none; flex-direction:column; justify-content:center; align-items:center; z-index:40;">
+    <h2 id="tSet">الإعدادات</h2>
+    <div style="margin: 15px;"><label id="tLangLabel">اللغة: </label><select id="langSelect" onchange="changeLang()"><option value="ar">العربية</option><option value="en">English</option></select></div>
+    <div style="margin: 15px;"><label id="tSizeLabel">حجم الخط: </label><input type="range" min="20" max="50" value="30" oninput="fontSize = parseInt(this.value)"></div>
+    <button id="tSave" onclick="closeSettings()" style="padding:8px 20px; cursor:pointer;">حفظ والعودة</button>
+</div>
+
+<div id="gameOverMenu" style="position:absolute; width:100%; height:100%; background:rgba(0,0,0,0.85); display:none; flex-direction:column; justify-content:center; align-items:center; z-index:30;">
+    <h1 id="resultText" style="font-size: 2em; margin-bottom: 20px;">خسرت!</h1>
+    <button id="tRestart" onclick="restart()" style="padding: 10px 30px; margin:5px; cursor:pointer;">إعادة اللعب</button>
+    <button id="tBack" onclick="location.reload()" style="padding: 10px 30px; background:#e74c3c; border:none; color:white; cursor:pointer;">العودة للرئيسية</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+
+    let pY = canvas.height - 100, vY = 0, isJumping = false, fontSize = 30;
+    let obsX = 9999, obsW = 35, obsH = 50, baseSpeed = 16, speedAcc = 0.2, speed = 16, score = 0, lastScore = 0, bestScore = localStorage.getItem('best') || 0;
+    let gameRunning = false, shape = '⚽', countdown = 3, showTimer = false, startAnim = 0, bonusAnim = 0;
+
+    function selectShape(btn, s) { shape = s; document.querySelectorAll('#balls button').forEach(b => b.style.background = ""); btn.style.background = "#2ecc71"; }
+    function setDiff(btn, s, acc, n) { baseSpeed = s; speed = s; speedAcc = acc; document.querySelectorAll('#diffBtns button').forEach(b => b.style.background = ""); btn.style.background = "#2ecc71"; }
+    
+    function start() {
+        document.getElementById("menu").style.display = "none";
+        score = 0; speed = baseSpeed; obsX = canvas.width + 1000; gameRunning = true; showTimer = true; countdown = 3;
+        let t = setInterval(() => { countdown--; if(countdown <= 0) { clearInterval(t); showTimer = false; startAnim = 40; } }, 1000);
+        animate();
+    }
+
+    function animate() {
+        if (!gameRunning) return;
+        ctx.fillStyle = "#1a1a2e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = "rgba(255,255,255,0.1)"; ctx.fillRect(10, 10, 150, 90);
+        ctx.fillStyle = "white"; ctx.font = "bold 16px Arial"; ctx.textAlign = "left";
+        ctx.fillText("النقاط: " + score, 20, 35);
+        ctx.fillText("أعلى: " + bestScore, 20, 60);
+        ctx.fillText("آخر: " + lastScore, 20, 85);
+
+        ctx.font = "40px Arial"; ctx.fillText(shape, 60, pY + 35);
+
+        if (showTimer) {
+            ctx.font = "bold 80px Arial"; ctx.textAlign = "center";
+            ctx.fillText(countdown, canvas.width/2, canvas.height/2);
+            ctx.textAlign = "left";
+        } else if (startAnim > 0) {
+            ctx.font = "bold " + (40 + (40 - startAnim)) + "px Arial"; ctx.textAlign = "center";
+            ctx.fillStyle = "#2ecc71"; ctx.fillText("انطلق!", canvas.width/2, canvas.height/2);
+            ctx.textAlign = "left"; startAnim--;
+        } else {
+            ctx.fillStyle = "#4ecca3"; ctx.fillRect(obsX, canvas.height - obsH - 15, obsW, obsH);
+            obsX -= speed;
+            if(obsX < -50) { 
+                obsX = canvas.width + Math.random() * 400 + 200; 
+                score++; 
+                speed += speedAcc;
+                if(score % 5 === 0) bonusAnim = 50;
+                if(score >= 100) { document.getElementById("ball2").innerText = "🏀"; document.getElementById("ball2").disabled = false; document.getElementById("ball2").style.opacity="1"; }
+                if(score >= 200) { document.getElementById("ball3").innerText = "🏐"; document.getElementById("ball3").disabled = false; document.getElementById("ball3").style.opacity="1"; }
+            }
+        }
+
+        if(bonusAnim > 0) {
+            ctx.fillStyle = "#f1c40f"; ctx.font = "bold " + (30 + bonusAnim) + "px Arial";
+            ctx.textAlign = "center"; ctx.fillText("+5", canvas.width/2, canvas.height/3);
+            ctx.textAlign = "left"; bonusAnim--;
+        }
+        
+        if (obsX < 100 && obsX > 40 && pY > (canvas.height - obsH - 60)) {
+            gameRunning = false; lastScore = score; bestScore = Math.max(bestScore, score);
+            localStorage.setItem('best', bestScore);
+            document.getElementById("gameOverMenu").style.display = "flex";
+        }
+        
+        if(isJumping) { pY += vY; vY += 1.2; if(pY >= canvas.height - 100) { pY = canvas.height - 100; isJumping = false; vY = 0; } }
+        requestAnimationFrame(animate);
+    }
+
+    function jump() { if (!isJumping && gameRunning && !showTimer && startAnim <= 0) { isJumping = true; vY = -20; } }
+    window.addEventListener("mousedown", jump); window.addEventListener("touchstart", jump);
+    function openSettings() { document.getElementById("settingsMenu").style.display = "flex"; }
+    function closeSettings() { document.getElementById("settingsMenu").style.display = "none"; }
+    function restart() { document.getElementById("gameOverMenu").style.display = "none"; start(); }
+    function changeLang() {}
+</script>
+</body>
+</html>
